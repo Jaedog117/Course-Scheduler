@@ -1,7 +1,7 @@
 // server/routes/courses.js
 const express = require('express')
 const pool = require('../util/database')
-const { getCoursesWithPrereqs } = require('../util/courseData')
+const {getCoursesWithPrereqs} = require('../util/courseData')
 const validateCourse = require('../util/validateCourse')
 
 const router = express.Router()
@@ -27,7 +27,7 @@ router.get('/courses', async (req, res) => {
         const courses = await getCoursesWithPrereqs(pool)
         res.json(courses)
     } catch (err) {
-        res.status(500).json({ error: err.message })
+        res.status(500).json({error: err.message})
     }
 })
 
@@ -35,24 +35,24 @@ router.get('/courses', async (req, res) => {
 router.get('/courses/:id', async (req, res) => {
     try {
         const course = await getCoursesWithPrereqs(pool, Number(req.params.id))
-        if (!course) return res.status(404).json({ error: 'Course not found' })
+        if (!course) return res.status(404).json({error: 'Course not found'})
         res.json(course)
     } catch (err) {
-        res.status(500).json({ error: err.message })
+        res.status(500).json({error: err.message})
     }
 })
 
 // POST /api/courses
 router.post('/courses', async (req, res) => {
     const invalid = validateCourse(req.body)
-    if (invalid) return res.status(400).json({ error: invalid })
+    if (invalid) return res.status(400).json({error: invalid})
 
-    const { number, title, credits, description } = req.body
+    const {number, title, credits, description} = req.body
     const prereqIds = [...new Set(req.body.prerequisites || [])]
 
     try {
         const prereqProblem = await checkPrereqIds(prereqIds)
-        if (prereqProblem) return res.status(400).json({ error: prereqProblem })
+        if (prereqProblem) return res.status(400).json({error: prereqProblem})
 
         const [result] = await pool.query(
             'INSERT INTO courses (number, title, credits, description) VALUES (?, ?, ?, ?)',
@@ -69,31 +69,31 @@ router.post('/courses', async (req, res) => {
         res.status(201).json(created)
     } catch (err) {
         if (err.code === 'ER_DUP_ENTRY') {
-            return res.status(400).json({ error: `A course numbered ${number} already exists` })
+            return res.status(400).json({error: `A course numbered ${number} already exists`})
         }
-        res.status(500).json({ error: err.message })
+        res.status(500).json({error: err.message})
     }
 })
 
 // PUT /api/courses/:id
 router.put('/courses/:id', async (req, res) => {
     const invalid = validateCourse(req.body)
-    if (invalid) return res.status(400).json({ error: invalid })
+    if (invalid) return res.status(400).json({error: invalid})
 
     const id = Number(req.params.id)
-    const { number, title, credits, description } = req.body
+    const {number, title, credits, description} = req.body
     const prereqIds = [...new Set(req.body.prerequisites || [])]
 
     try {
         const prereqProblem = await checkPrereqIds(prereqIds, id)
-        if (prereqProblem) return res.status(400).json({ error: prereqProblem })
+        if (prereqProblem) return res.status(400).json({error: prereqProblem})
 
         const [result] = await pool.query(
             'UPDATE courses SET number = ?, title = ?, credits = ?, description = ? WHERE id = ?',
             [number.trim(), title.trim(), Number(credits), description ?? null, id]
         )
         if (result.affectedRows === 0) {
-            return res.status(404).json({ error: 'Course not found' })
+            return res.status(404).json({error: 'Course not found'})
         }
 
         // Replace the whole prerequisite list: delete the old rows, insert the new ones
@@ -107,9 +107,9 @@ router.put('/courses/:id', async (req, res) => {
         res.json(updated)
     } catch (err) {
         if (err.code === 'ER_DUP_ENTRY') {
-            return res.status(400).json({ error: `A course numbered ${number} already exists` })
+            return res.status(400).json({error: `A course numbered ${number} already exists`})
         }
-        res.status(500).json({ error: err.message })
+        res.status(500).json({error: err.message})
     }
 })
 
@@ -119,13 +119,13 @@ router.delete('/courses/:id', async (req, res) => {
         const id = Number(req.params.id)
         // Fetch first so we can send the deleted course back
         const course = await getCoursesWithPrereqs(pool, id)
-        if (!course) return res.status(404).json({ error: 'Course not found' })
+        if (!course) return res.status(404).json({error: 'Course not found'})
 
         // ON DELETE CASCADE removes the related prerequisites and completions rows
         await pool.query('DELETE FROM courses WHERE id = ?', [id])
         res.json(course)
     } catch (err) {
-        res.status(500).json({ error: err.message })
+        res.status(500).json({error: err.message})
     }
 })
 

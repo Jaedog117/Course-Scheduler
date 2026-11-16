@@ -1,11 +1,11 @@
 // server/routes/completions.js
 const express = require('express')
 const pool = require('../util/database')
-const { getCoursesWithPrereqs, replaceCompletions } = require('../util/courseData')
+const {getCoursesWithPrereqs, replaceCompletions} = require('../util/courseData')
 
 const router = express.Router()
 
-const USER_ID = 1 // M3: replaced by the logged-in user's id
+const USER_ID = 1 // Replaced by the logged-in user's id
 
 // Every completed course must have all of its prerequisites in the array too.
 // An id that is not a real course makes the set invalid.
@@ -30,15 +30,15 @@ router.get('/completions', async (req, res) => {
     try {
         res.json(await readCompletions())
     } catch (err) {
-        res.status(500).json({ error: err.message })
+        res.status(500).json({error: err.message})
     }
 })
 
-// PUT /api/completions  (body: [1, 3, 2])
+// PUT /api/completions
 router.put('/completions', async (req, res) => {
     const body = req.body
     if (!Array.isArray(body) || !body.every(Number.isInteger)) {
-        return res.status(400).json({ error: 'Body must be an array of course ids' })
+        return res.status(400).json({error: 'Body must be an array of course ids'})
     }
 
     // Duplicates would break the (user_id, course_id) primary key
@@ -55,7 +55,7 @@ router.put('/completions', async (req, res) => {
         await replaceCompletions(pool, USER_ID, completed)
         res.json(await readCompletions())
     } catch (err) {
-        res.status(500).json({ error: err.message })
+        res.status(500).json({error: err.message})
     }
 })
 
