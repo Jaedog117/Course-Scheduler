@@ -27,3 +27,6 @@ dist-ssr
 # Environment files (keep credentials out of git)
 .env
 server/.env
+auth-server/.env
+auth-server/node_modules
+server/node_modules

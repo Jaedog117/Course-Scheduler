@@ -1,13 +1,12 @@
 // server/util/validateCourse.js
 // Shared by POST and PUT /api/courses.
 // Returns an error message string, or null when the body is valid.
-
 function validateCourse(body) {
     if (!body || typeof body !== 'object') {
         return 'Request body must be a JSON object'
     }
 
-    const {number, title, credits, prerequisites} = body
+    const { number, title, credits, prerequisites } = body
 
     if (!number || typeof number !== 'string' || number.trim() === '') {
         return 'number is required'

@@ -1,6 +1,6 @@
 {
   "name": "course-scheduler-server",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "main": "server.js",
   "scripts": {
@@ -11,6 +11,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.9.7"
   }
 }
