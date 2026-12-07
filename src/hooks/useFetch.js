@@ -1,9 +1,12 @@
 import {useState, useEffect} from 'react';
+import {useNavigate} from 'react-router-dom';
+import {getToken, clearToken} from '../utils/auth';
 
 const useFetch = (url) => {
     const [data, setData] = useState(null);
     const [isPending, setIsPending] = useState(true);
     const [error, setError] = useState(null);
+    const navigate = useNavigate();
 
     useEffect(() => {
         // Create an AbortController to cancel the fetch if component unmounts
@@ -12,8 +15,24 @@ const useFetch = (url) => {
         setIsPending(true);
         setError(null);
 
-        fetch(url, {signal: abortCont.signal})
+        // Send the login token (if there is one) with every request.
+        // Unprotected routes simply ignore it.
+        const token = getToken();
+
+        fetch(url, {
+            signal: abortCont.signal,
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? {Authorization: `Bearer ${token}`} : {}),
+            },
+        })
             .then(res => {
+                // The server rejected our token (expired or invalid): log out
+                if (token && (res.status === 401 || res.status === 403)) {
+                    clearToken();
+                    navigate('/login', {replace: true});
+                    throw Error('Your session has expired. Please log in again.');
+                }
                 if (!res.ok) {
                     throw Error('Could not fetch the data for that resource');
                 }
@@ -35,7 +54,7 @@ const useFetch = (url) => {
 
         // Cleanup function
         return () => abortCont.abort();
-    }, [url]);
+    }, [url, navigate]);
 
   return { data, isPending, error };
 };

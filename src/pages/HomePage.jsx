@@ -2,10 +2,14 @@ import React, {useState, useEffect} from 'react';
 import useFetch from '../hooks/useFetch';
 import CourseList from '../components/CourseList';
 import ProgressSummary from '../components/ProgressSummary';
+import {getToken, clearToken} from '../utils/auth';
+import {useNavigate} from 'react-router-dom';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 const HomePage = () => {
+    const navigate = useNavigate();
+
     // Course catalog comes from the Express API through the useFetch hook
     const {data: rawCourses, isPending, error} = useFetch(`${BASE_URL}/api/courses`);
 
@@ -44,10 +48,20 @@ const HomePage = () => {
         try {
             const res = await fetch(`${BASE_URL}/api/completions`, {
                 method: 'PUT',
-                headers: {'Content-Type': 'application/json'},
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${getToken()}`,
+                },
                 body: JSON.stringify(completed),
             });
             const body = await res.json().catch(() => null);
+
+            // Token expired or invalid: send the student back to the login page
+            if (res.status === 401 || res.status === 403) {
+                clearToken();
+                navigate('/login', {replace: true});
+                return;
+            }
 
             if (!res.ok) {
                 // A 400 carries the server's own error message
