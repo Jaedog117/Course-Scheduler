@@ -1,11 +1,139 @@
 ### server/requests.http  (WebStorm HTTP Client)
-### Run schema.sql + seed.sql first so ids match the comments below.
+###
+### HOW TO RUN
+###  1. Run schema.sql, seed.sql, migration.sql, then `node util/seed.js` in auth-server/
+###  2. Start auth-server (3001) and server (3002)
+###  3. Run section 1 FIRST: "Login" stores the token that every protected request below uses.
+###     (The POST /courses request stores the new course id for the DELETE that follows it.)
 
-@baseUrl = http://localhost:3000/api
+@authUrl = http://localhost:3001
+@baseUrl = http://localhost:3002/api
 
-### ---------- COURSES ----------
+### =====================================================
+### 1. AUTH  (AuthServer, port 3001)
+### =====================================================
 
-### GET all courses (200) -- each has a prerequisites array
+### [Test 1] Register a new user (201) -- username is unique on every run
+POST {{authUrl}}/register
+Content-Type: application/json
+
+{
+  "userName": "demo{{$timestamp}}",
+  "password": "password123"
+}
+
+### Register a username that is already taken (409)
+POST {{authUrl}}/register
+Content-Type: application/json
+
+{
+  "userName": "student1",
+  "password": "password123"
+}
+
+### Register with a missing password (400)
+POST {{authUrl}}/register
+Content-Type: application/json
+
+{
+  "userName": "nopassword"
+}
+
+### [Test 2] Login as student1 and receive a token (200) -- saves it as {{token}}
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "userName": "student1",
+  "password": "password123"
+}
+
+> {%
+    client.global.set("token", response.body.accessToken);
+%}
+
+### Login with a wrong password (401)
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "userName": "student1",
+  "password": "wrong-password"
+}
+
+### Login as student2 (200) -- saves it as {{token2}} to compare histories
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "userName": "student2",
+  "password": "password123"
+}
+
+> {%
+    client.global.set("token2", response.body.accessToken);
+%}
+
+### =====================================================
+### 2. COMPLETIONS  (protected)
+### =====================================================
+
+### [Test 3] GET completions WITHOUT a token (401)
+GET {{baseUrl}}/completions
+
+### GET completions with a garbage token (403)
+GET {{baseUrl}}/completions
+Authorization: Bearer not.a.real.token
+
+### [Test 4] GET completions WITH a valid token (200) -- student1 seed gives [1, 3]
+GET {{baseUrl}}/completions
+Authorization: Bearer {{token}}
+
+### GET completions as student2 (200) -- a different list than student1
+GET {{baseUrl}}/completions
+Authorization: Bearer {{token2}}
+
+### [Test 5] PUT completions WITHOUT a token (401)
+PUT {{baseUrl}}/completions
+Content-Type: application/json
+
+[1, 3, 2]
+
+### [Test 6] PUT completions WITH a valid token (200) -- returns [1, 2, 3]
+PUT {{baseUrl}}/completions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+[1, 3, 2]
+
+### PUT an INVALID list with a valid token (400, nothing saved)
+### CSC4990 (10) needs CSC3510 (6) and CSC3700 (7), which are not in the list
+PUT {{baseUrl}}/completions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+[1, 3, 10]
+
+### PUT something that is not an array (400)
+PUT {{baseUrl}}/completions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "completed": [1, 3] }
+
+### GET again as student1 (200) -- still [1, 2, 3], the invalid PUT saved nothing
+GET {{baseUrl}}/completions
+Authorization: Bearer {{token}}
+
+### GET as student2 again (200) -- unchanged by anything student1 did
+GET {{baseUrl}}/completions
+Authorization: Bearer {{token2}}
+
+### =====================================================
+### 3. COURSES
+### =====================================================
+
+### GET all courses with NO token (200) -- reads stay open
 GET {{baseUrl}}/courses
 
 ### GET one course (200) -- CSC4990 should show "prerequisites": [6, 7]
@@ -14,7 +142,7 @@ GET {{baseUrl}}/courses/10
 ### GET a course that does not exist (404)
 GET {{baseUrl}}/courses/999
 
-### POST a new course (201) -- becomes id 11 on a fresh seed
+### [Test 7] POST a course WITHOUT a token (401)
 POST {{baseUrl}}/courses
 Content-Type: application/json
 
@@ -26,8 +154,26 @@ Content-Type: application/json
   "prerequisites": [5, 9]
 }
 
+### [Test 8] POST a course WITH a valid token (201) -- saves the new id as {{newCourseId}}
+POST {{baseUrl}}/courses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "number": "CSC4600",
+  "title": "Cloud Computing",
+  "credits": 3,
+  "description": "Test course",
+  "prerequisites": [5, 9]
+}
+
+> {%
+    client.global.set("newCourseId", response.body.id);
+%}
+
 ### POST with missing title (400)
 POST {{baseUrl}}/courses
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -39,6 +185,7 @@ Content-Type: application/json
 
 ### POST with missing credits (400)
 POST {{baseUrl}}/courses
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -47,8 +194,21 @@ Content-Type: application/json
   "prerequisites": []
 }
 
+### PUT update a course WITHOUT a token (401)
+PUT {{baseUrl}}/courses/7
+Content-Type: application/json
+
+{
+  "number": "CSC3700",
+  "title": "Advanced Web Application Development",
+  "credits": 3,
+  "description": "React, Node/Express, MySQL, JWT authentication.",
+  "prerequisites": [3, 5]
+}
+
 ### PUT update CSC3700 (id 7) to require CSC2200 and CSC3250 (200)
 PUT {{baseUrl}}/courses/7
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -61,6 +221,7 @@ Content-Type: application/json
 
 ### PUT a course that does not exist (404)
 PUT {{baseUrl}}/courses/999
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -73,6 +234,7 @@ Content-Type: application/json
 
 ### PUT with missing number (400)
 PUT {{baseUrl}}/courses/7
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -81,41 +243,27 @@ Content-Type: application/json
   "prerequisites": []
 }
 
-### DELETE the test course (200 + deleted course). Run the POST above first.
-DELETE {{baseUrl}}/courses/11
+### [Test 9] DELETE a course WITHOUT a token (401)
+DELETE {{baseUrl}}/courses/{{newCourseId}}
+
+### [Test 10] DELETE the test course WITH a valid token (200 + deleted course)
+### Run "POST a course WITH a valid token" above first.
+DELETE {{baseUrl}}/courses/{{newCourseId}}
+Authorization: Bearer {{token}}
 
 ### DELETE a course that does not exist (404)
 DELETE {{baseUrl}}/courses/999
+Authorization: Bearer {{token}}
 
-### ---------- COMPLETIONS ----------
-
-### GET completed ids (200) -- seed gives [1, 3]
-GET {{baseUrl}}/completions
-
-### PUT a valid list (200) -- returns [1, 2, 3]
-PUT {{baseUrl}}/completions
+### Restore CSC3700 (id 7) to its original prerequisite [3] so the seed data is back to normal (200)
+PUT {{baseUrl}}/courses/7
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
-[1, 3, 2]
-
-### PUT an empty list (200) -- nothing completed, returns []
-PUT {{baseUrl}}/completions
-Content-Type: application/json
-
-[]
-
-### PUT an INVALID list (400, nothing saved)
-### CSC4990 (10) needs CSC3510 (6) and CSC3700 (7), which are not in the list
-PUT {{baseUrl}}/completions
-Content-Type: application/json
-
-[1, 3, 10]
-
-### PUT something that is not an array (400)
-PUT {{baseUrl}}/completions
-Content-Type: application/json
-
-{ "completed": [1, 3] }
-
-### GET again to prove the invalid PUT saved nothing (200)
-GET {{baseUrl}}/completions
+{
+  "number": "CSC3700",
+  "title": "Advanced Web Application Development",
+  "credits": 3,
+  "description": "React, Node/Express, MySQL, JWT authentication. Full-stack web development.",
+  "prerequisites": [3]
+}
