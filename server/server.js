@@ -7,7 +7,7 @@ const coursesRouter = require('./routes/courses')
 const completionsRouter = require('./routes/completions')
 
 const app = express()
-const PORT = process.env.PORT || 3000
+const PORT = process.env.PORT || 3002
 
 app.use(cors({ origin: process.env.CLIENT_ORIGIN }))
 app.use(express.json())

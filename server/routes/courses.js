@@ -3,6 +3,7 @@ const express = require('express')
 const pool = require('../util/database')
 const {getCoursesWithPrereqs} = require('../util/courseData')
 const validateCourse = require('../util/validateCourse')
+const authenticateToken = require('../util/authenticateToken')
 
 const router = express.Router()
 
@@ -21,7 +22,7 @@ async function checkPrereqIds(prereqIds, courseId) {
     return null
 }
 
-// GET /api/courses
+// GET /api/courses (open: course data is the same for everyone)
 router.get('/courses', async (req, res) => {
     try {
         const courses = await getCoursesWithPrereqs(pool)
@@ -42,8 +43,8 @@ router.get('/courses/:id', async (req, res) => {
     }
 })
 
-// POST /api/courses
-router.post('/courses', async (req, res) => {
+// POST /api/courses (protected)
+router.post('/courses', authenticateToken, async (req, res) => {
     const invalid = validateCourse(req.body)
     if (invalid) return res.status(400).json({error: invalid})
 
@@ -75,8 +76,8 @@ router.post('/courses', async (req, res) => {
     }
 })
 
-// PUT /api/courses/:id
-router.put('/courses/:id', async (req, res) => {
+// PUT /api/courses/:id (protected)
+router.put('/courses/:id', authenticateToken, async (req, res) => {
     const invalid = validateCourse(req.body)
     if (invalid) return res.status(400).json({error: invalid})
 
@@ -113,8 +114,8 @@ router.put('/courses/:id', async (req, res) => {
     }
 })
 
-// DELETE /api/courses/:id
-router.delete('/courses/:id', async (req, res) => {
+// DELETE /api/courses/:id (protected)
+router.delete('/courses/:id', authenticateToken, async (req, res) => {
     try {
         const id = Number(req.params.id)
         // Fetch first so we can send the deleted course back

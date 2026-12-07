@@ -2,10 +2,9 @@
 const express = require('express')
 const pool = require('../util/database')
 const {getCoursesWithPrereqs, replaceCompletions} = require('../util/courseData')
+const authenticateToken = require('../util/authenticateToken')
 
 const router = express.Router()
-
-const USER_ID = 1 // Replaced by the logged-in user's id
 
 // Every completed course must have all of its prerequisites in the array too.
 // An id that is not a real course makes the set invalid.
@@ -16,26 +15,27 @@ const isValidCompletionSet = (courses, completed) => {
     })
 }
 
-// Reads this user's completed course ids
-async function readCompletions() {
+// Reads one user's completed course ids
+async function readCompletions(userId) {
     const [rows] = await pool.query(
         'SELECT course_id FROM completions WHERE user_id = ? ORDER BY course_id',
-        [USER_ID]
+        [userId]
     )
     return rows.map(r => r.course_id)
 }
 
 // GET /api/completions
-router.get('/completions', async (req, res) => {
+router.get('/completions', authenticateToken, async (req, res) => {
     try {
-        res.json(await readCompletions())
+        res.json(await readCompletions(req.user.id))
     } catch (err) {
         res.status(500).json({error: err.message})
     }
 })
 
 // PUT /api/completions
-router.put('/completions', async (req, res) => {
+router.put('/completions', authenticateToken, async (req, res) => {
+    const userId = req.user.id // from the verified token, never from the request body
     const body = req.body
     if (!Array.isArray(body) || !body.every(Number.isInteger)) {
         return res.status(400).json({error: 'Body must be an array of course ids'})
@@ -52,8 +52,8 @@ router.put('/completions', async (req, res) => {
             })
         }
 
-        await replaceCompletions(pool, USER_ID, completed)
-        res.json(await readCompletions())
+        await replaceCompletions(pool, userId, completed)
+        res.json(await readCompletions(userId))
     } catch (err) {
         res.status(500).json({error: err.message})
     }
